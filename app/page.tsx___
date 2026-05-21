@@ -1,0 +1,317 @@
+"use client"
+import React, { useState } from 'react';
+import { CheckCircle2, AlertCircle, RefreshCcw, ChevronRight, ChevronLeft, Award, BookOpen, Code } from 'lucide-react';
+
+const ALL_QUESTIONS = [
+  // --- 変数宣言 (1-5) ---
+  { id: 1, question: "let と const の主な違いは何ですか？", options: ["letは再宣言が可能、constは不可能", "constは再代入が不可能、letは可能", "letは関数スコープ、constはブロックスコープ", "違いはない"], answer: 1, explanation: "constは定数を宣言するためのもので、一度代入すると再代入できません（ただしオブジェクトの中身などは変更可能です）。" },
+  { id: 2, question: "次のコードを実行した結果はどうなりますか？ \n { let x = 10; } console.log(x);", options: ["10", "undefined", "ReferenceError", "null"], answer: 2, explanation: "letはブロックスコープを持つため、中括弧の外からはアクセスできません。" },
+  { id: 3, question: "constで宣言された配列に対して、pushメソッドを使用することはできますか？", options: ["できる", "できない", "エラーになる", "読み取り専用になる"], answer: 0, explanation: "constは「変数への再代入」を禁止しますが、配列やオブジェクトの「中身の変更（ミューテーション）」は許可されます。" },
+  { id: 4, question: "初期値を代入せずに宣言できるのはどちらですか？", options: ["constのみ", "letのみ", "両方できる", "両方できない"], answer: 1, explanation: "constは宣言時に必ず初期化する必要がありますが、letは後から代入可能です。" },
+  { id: 5, question: "varと比較してlet/constが推奨される理由ではないものは？", options: ["巻き上げ（Hoisting）によるバグを防げる", "ブロックスコープが利用できる", "再宣言を禁止できる", "実行速度が100倍速い"], answer: 3, explanation: "実行速度の問題ではなく、コードの予測可能性と安全性を高めるために推奨されます。" },
+
+  // --- アロー関数 (6-10) ---
+  { id: 6, question: "アロー関数で引数が1つの場合、正しい記述はどれですか？", options: ["x => x * 2", "(x) => { x * 2 }", "function(x) { return x * 2 }", "x -> x * 2"], answer: 0, explanation: "引数が1つの場合は括弧を省略でき、かつ1行の式ならreturnと波括弧も省略可能です。" },
+  { id: 7, question: "アロー関数が従来の関数（function）と決定的に異なる点は？", options: ["名前を持てない", "実行速度が速い", "独自の 'this' を持たない", "再帰呼び出しができない"], answer: 2, explanation: "アロー関数は宣言された場所のレキシカルな 'this' を引き継ぎます。" },
+  { id: 8, question: "次のコードの出力は？ \n const add = (a, b) => { a + b }; console.log(add(1, 2));", options: ["3", "undefined", "NaN", "Error"], answer: 1, explanation: "波括弧 { } を使用した場合、明示的に return を書かない限り undefined を返します。" },
+  { id: 9, question: "アロー関数をコンストラクタ（new）として使用できますか？", options: ["できる", "オブジェクトを返せばできる", "できない", "クラス内ならできる"], answer: 2, explanation: "アロー関数はコンストラクタとして使用できず、prototypeも持ちません。" },
+  { id: 10, question: "オブジェクトを暗黙的に返したい場合の正しい記述は？", options: ["() => { name: 'JS' }", "() => ({ name: 'JS' })", "() => [ name: 'JS' ]", "() => return { name: 'JS' }"], answer: 1, explanation: "オブジェクトの波括弧を関数のブロックと区別するために、小括弧 ( ) で囲む必要があります。" },
+
+  // --- 分割代入 (11-15) ---
+  { id: 11, question: "const { a, b } = { a: 1, b: 2, c: 3 }; を実行した後の a の値は？", options: ["{ a: 1 }", "undefined", "1", "[1]"], answer: 2, explanation: "オブジェクトのキー名に一致する変数に値が展開されます。" },
+  { id: 12, question: "配列の分割代入で、最初の2要素を飛ばして3番目を取得する方法は？", options: ["const [ , , third] = arr;", "const [3] = arr;", "const { 2: third } = arr;", "const [skip, skip, third] = arr;"], answer: 0, explanation: "カンマを記述することで、その位置の要素をスキップできます。" },
+  { id: 13, question: "分割代入時にデフォルト値を設定する正しい方法は？", options: ["const { x : 10 } = obj;", "const { x = 10 } = obj;", "const { x == 10 } = obj;", "const { x || 10 } = obj;"], answer: 1, explanation: "= を使うことで、プロパティが存在しない場合のデフォルト値を指定できます。" },
+  { id: 14, question: "変数の値を入れ替える（スワップ）最も簡潔な方法は？", options: ["tempを使う", "[a, b] = [b, a]", "{a, b} = {b, a}", "a ^= b; b ^= a; a ^= b;"], answer: 1, explanation: "配列の分割代入を使うことで、一時変数なしで値を交換できます。" },
+  { id: 15, question: "関数の引数で分割代入を使うメリットは？", options: ["実行速度の向上", "引数の順序を気にせず名前で渡せる", "引数の型チェックができる", "メモリ消費の削減"], answer: 1, explanation: "オブジェクトを受け取る関数にすることで、必要なプロパティだけを明示的に抽出できます。" },
+
+  // --- スプレッド構文 & レストパラメータ (16-20) ---
+  { id: 16, question: "配列をコピーしつつ新しい要素を追加する正しい方法は？", options: ["newArr = oldArr + [new]", "newArr = [...oldArr, new]", "newArr = oldArr.push(new)", "newArr = ...oldArr"], answer: 1, explanation: "スプレッド構文(...)を使うことで、新しい配列を作成できます。" },
+  { id: 17, question: "関数の可変長引数を受け取るための構文は？", options: ["function(...args)", "function(args...)", "function(*args)", "function(arguments)"], answer: 0, explanation: "レストパラメータ(...)を使用すると、残りの引数を配列として受け取れます。" },
+  { id: 18, question: "2つのオブジェクトをマージする正しい方法は？", options: ["{ ...obj1, ...obj2 }", "obj1.merge(obj2)", "obj1 + obj2", "{ obj1, obj2 }"], answer: 0, explanation: "スプレッド構文で展開して結合します。重複するキーは後のものが優先されます。" },
+  { id: 19, question: "次の出力は？ \n const nums = [1, 2, 3]; console.log(...nums);", options: ["[1, 2, 3]", "1 2 3", "undefined", "Error"], answer: 1, explanation: "スプレッド構文は配列の要素を個別の引数として展開します。" },
+  { id: 20, question: "スプレッド構文でディープコピーは可能ですか？", options: ["可能", "1階層目のみ（浅いコピー）", "できない", "自動的に検知する"], answer: 1, explanation: "ネストされたオブジェクトや配列は参照が引き継がれるため、浅いコピー（シャローコピー）になります。" },
+
+  // --- テンプレートリテラル (21-25) ---
+  { id: 21, question: "テンプレートリテラルで使用する記号は？", options: ["' ' (シングルクォート)", "\" \" (ダブルクォート)", "` ` (バッククォート)", "« »"], answer: 2, explanation: "バッククォートを使用します。" },
+  { id: 22, question: "テンプレートリテラル内で変数や式を展開する構文は？", options: ["${expression}", "#{expression}", "{{expression}}", "(expression)"], answer: 0, explanation: "${ } を使用します。" },
+  { id: 23, question: "テンプレートリテラルの最大の特徴の一つは？", options: ["自動的にエスケープされる", "複数行の文字列をそのまま書ける", "型安全である", "全言語に対応している"], answer: 1, explanation: "改行コードを手動で入れなくても、エディタ上の改行がそのまま反映されます。" },
+  { id: 24, question: "タグ付きテンプレートリテラルとは何ですか？", options: ["HTMLタグを追加するもの", "関数にテンプレートリテラルを渡して処理するもの", "コメントを付けるための機能", "CSS専用の構文"], answer: 1, explanation: "関数名`文字列` の形式で、文字列をパースする独自の関数を実行できます（Styled-components等で利用）。" },
+  { id: 25, question: "次の出力は？ \n console.log(`Result: ${1 + 2}`);", options: ["Result: 1 + 2", "Result: 3", "Result: ${3}", "Error"], answer: 1, explanation: "${ } の中はJavaScriptの式として評価されます。" },
+
+  // --- クラス (26-30) ---
+  { id: 26, question: "クラスの初期化時に実行されるメソッド名は？", options: ["init", "constructor", "start", "create"], answer: 1, explanation: "constructor() メソッドがインスタンス生成時に呼ばれます。" },
+  { id: 27, question: "親クラスのメソッドを呼び出すために使用するキーワードは？", options: ["this", "parent", "super", "base"], answer: 2, explanation: "super() または super.method() で親の機能を呼び出します。" },
+  { id: 28, question: "クラス内でプライベートなプロパティを作るためのプレフィックスは？", options: ["_", "$", "#", "@"], answer: 2, explanation: "#property のように # を付けると、クラス外からアクセスできないプライベートフィールドになります。" },
+  { id: 29, question: "静的メソッド（インスタンス化せずに呼べるメソッド）を定義するキーワードは？", options: ["const", "final", "static", "fixed"], answer: 2, explanation: "staticキーワードを使用します。" },
+  { id: 30, question: "JavaScriptのクラスの実体（裏側の仕組み）は何ですか？", options: ["ただのオブジェクト", "プロトタイプベースの継承", "Javaのコピー", "仮想マシン"], answer: 1, explanation: "クラス構文はシンタックスシュガーであり、実体はプロトタイプ継承です。" },
+
+  // --- 非同期処理 (31-35) ---
+  { id: 31, question: "Promiseの3つの状態とは？", options: ["Start, Run, Stop", "Pending, Resolved, Rejected", "Wait, Ok, Error", "Initial, Active, Done"], answer: 1, explanation: "保留(Pending)、解決(Fulfilled/Resolved)、拒否(Rejected)の状態を持ちます。" },
+  { id: 32, question: "awaitキーワードを使用できる場所は？", options: ["すべての関数内", "async関数の内部", "グローバルスコープのみ", "ループ内のみ"], answer: 1, explanation: "awaitはasync関数内（またはトップレベルawaitをサポートする環境）で使用可能です。" },
+  { id: 33, question: "複数の非同期処理を並列で実行し、すべて完了するまで待ちたい時に使うのは？", options: ["Promise.all()", "Promise.race()", "Promise.any()", "Promise.wait()"], answer: 0, explanation: "Promise.all()は配列ですべての処理を受け取り、一括で待機します。" },
+  { id: 34, question: "async関数が常に返すものは何ですか？", options: ["Promiseオブジェクト", "関数の実行結果そのもの", "undefined", "実行時間"], answer: 0, explanation: "asyncを付けた関数は、戻り値を自動的にPromiseでラップして返します。" },
+  { id: 35, question: "非同期処理でのエラーハンドリングで最も推奨される構文は？", options: ["on error", "try...catch", "if...else", "throw new Error"], answer: 1, explanation: "async/awaitとtry...catchを組み合わせることで、同期処理のようにエラーを扱えます。" },
+
+  // --- オプショナルチェイニング (36-40) ---
+  { id: 36, question: "プロパティが存在しない場合にエラーを防ぎつつアクセスする記号は？", options: ["!!", "??", "?.", "?:"], answer: 2, explanation: "Optional Chaining (?.) は、途中の値が null または undefined なら undefined を返します。" },
+  { id: 37, question: "左辺が null または undefined の時だけ右辺を返す演算子（Null合体演算子）は？", options: ["||", "&&", "??", "??"], answer: 2, explanation: "?? (Nullish Coalescing) を使用します。空文字や0はそのまま維持されます。" },
+  { id: 38, question: "obj?.method?.() はどのような意味ですか？", options: ["メソッドを強制実行する", "メソッドが存在する場合のみ実行する", "メソッドの名前をチェックする", "文法エラー"], answer: 1, explanation: "関数が存在するかチェックし、存在する場合のみ呼び出します。" },
+  { id: 39, question: "user?.address?.city で、addressがnullの場合の結果は？", options: ["ReferenceError", "null", "undefined", "TypeError"], answer: 2, explanation: "エラーにならずに undefined が返ります。" },
+  { id: 40, question: "?? と || の大きな違いは？", options: ["??は0やfalseを『有効な値』として扱う", "||の方が実行が速い", "??はPromise専用である", "違いはない"], answer: 0, explanation: "|| は 0 や false も「偽」として扱いますが、?? は null/undefined だけを「偽」として扱います。" },
+
+  // --- モジュールシステム (41-45) ---
+  { id: 41, question: "あるファイルから1つだけデフォルトのエクスポートをする命令は？", options: ["export one", "export default", "module.export", "public export"], answer: 1, explanation: "export default を使用します。1ファイルに1つだけ定義できます。" },
+  { id: 42, question: "名前付きエクスポートをインポートする際の正しい記述は？", options: ["import MyFunc from './file'", "import { MyFunc } from './file'", "import (MyFunc) from './file'", "get MyFunc from './file'"], answer: 1, explanation: "名前付きの場合は波括弧 { } で囲む必要があります。" },
+  { id: 43, question: "インポート時に変数名を変更する（エイリアス）キーワードは？", options: ["as", "to", "rename", "into"], answer: 0, explanation: "import { func as newName } のように as を使用します。" },
+  { id: 44, question: "すべてのエクスポートを一括でオブジェクトとしてインポートする方法は？", options: ["import all from './file'", "import * as Utils from './file'", "import Utils from './file'", "include * from './file'"], answer: 1, explanation: "アスタリスク * と as を組み合わせます。" },
+  { id: 45, question: "外部パッケージ（npm）を読み込む標準的な方法は？", options: ["require('pkg')", "import pkg from 'pkg'", "fetch('pkg')", "load 'pkg'"], answer: 1, explanation: "ES Modulesの import 構文が標準です。" }
+];
+
+const App = () => {
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [score, setScore] = useState(0);
+  const [showResult, setShowResult] = useState(false);
+  const [userAnswers, setUserAnswers] = useState(new Array(ALL_QUESTIONS.length).fill(null));
+  const [isAnswered, setIsAnswered] = useState(false);
+
+  const handleOptionClick = (index) => {
+    if (isAnswered) return;
+    
+    const newAnswers = [...userAnswers];
+    newAnswers[currentIdx] = index;
+    setUserAnswers(newAnswers);
+    setIsAnswered(true);
+    
+    if (index === ALL_QUESTIONS[currentIdx].answer) {
+      setScore(s => s + 1);
+    }
+  };
+
+  const prevQuestion = () => {
+    if (currentIdx > 0) {
+      const prevIdx = currentIdx - 1;
+      
+      const newAnswers = [...userAnswers];
+      
+      if (newAnswers[prevIdx] === ALL_QUESTIONS[prevIdx].answer) {
+        setScore(s => Math.max(0, s - 1));
+      }
+      
+      newAnswers[prevIdx] = null;
+      setUserAnswers(newAnswers);
+      
+      setCurrentIdx(prevIdx);
+      setIsAnswered(false);
+    }
+  };
+
+  const nextQuestion = () => {
+    if (currentIdx < ALL_QUESTIONS.length - 1) {
+      const nextIdx = currentIdx + 1;
+      setCurrentIdx(nextIdx);
+      setIsAnswered(userAnswers[nextIdx] !== null);
+    } else {
+      setShowResult(true);
+    }
+  };
+
+  const resetQuiz = () => {
+    setCurrentIdx(0);
+    setScore(0);
+    setShowResult(false);
+    setUserAnswers(new Array(ALL_QUESTIONS.length).fill(null));
+    setIsAnswered(false);
+  };
+
+  const progress = ((currentIdx + 1) / ALL_QUESTIONS.length) * 100;
+  const currentQ = ALL_QUESTIONS[currentIdx];
+  const selectedOption = userAnswers[currentIdx];
+
+  if (showResult) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-6 text-white font-sans">
+        <div className="bg-slate-800 rounded-3xl shadow-2xl p-10 max-w-lg w-full text-center border border-slate-700">
+          <Award className="w-20 h-20 text-yellow-500 mx-auto mb-6 drop-shadow-lg" />
+          <h1 className="text-3xl font-black mb-2 tracking-tight">Challenge Completed!</h1>
+          <p className="text-slate-400 mb-8 font-medium">JavaScriptマスター</p>
+          
+          <div className="bg-slate-900/50 rounded-2xl p-8 mb-8 border border-slate-700">
+            <div className="text-xs uppercase tracking-[0.2em] text-slate-500 font-bold mb-2">Final Score</div>
+            <div className="text-7xl font-black text-indigo-400">
+              {score} <span className="text-2xl text-slate-600">/ {ALL_QUESTIONS.length}</span>
+            </div>
+            <div className="mt-4 text-slate-300 font-bold">
+              正答率: {Math.round((score / ALL_QUESTIONS.length) * 100)}%
+            </div>
+          </div>
+
+          <button 
+            onClick={resetQuiz}
+            className="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-4 rounded-xl font-bold transition-all shadow-lg hover:shadow-indigo-500/20 flex items-center justify-center gap-2"
+          >
+            <RefreshCcw className="w-5 h-5" />
+            最初からやり直す
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#0f172a] py-12 px-4 font-sans text-slate-200">
+      <div className="max-w-5xl mx-auto space-y-6">
+        
+        {/* Header Area */}
+        <div className="flex items-end justify-between px-2">
+          <div>
+            <h2 className="text-3xl font-black text-white tracking-tight mb-1 flex items-center gap-3">
+              <Code className="text-indigo-400 w-8 h-8" />
+              JS 演習
+            </h2>
+            <p className="text-slate-400 text-sm font-medium">基礎知識テスト</p>
+          </div>
+          <div className="text-right">
+            <div className="text-[10px] font-black text-slate-500 mb-1 uppercase tracking-tighter">Current Progress</div>
+            <div className="text-2xl font-black text-indigo-400">{Math.round(progress)}%</div>
+          </div>
+        </div>
+
+        {/* Progress Bar */}
+        <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden shadow-inner border border-slate-700">
+          <div 
+            className="h-full bg-gradient-to-r from-indigo-600 to-cyan-500 transition-all duration-700 ease-out shadow-[0_0_15px_rgba(99,102,241,0.4)]"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+
+        <div className="flex flex-col md:flex-row gap-4 items-stretch">
+          
+          {/* Left Action Button (Prev Question)  */}
+          <div className="w-full md:w-24 flex-shrink-0">
+            <button
+              onClick={prevQuestion}
+              disabled={currentIdx === 0}
+              className={`w-full h-full flex flex-col items-center justify-center gap-2 py-6 rounded-[2rem] font-black transition-all border-2 ${
+                currentIdx === 0 
+                  ? "border-slate-800 text-slate-800 cursor-not-allowed bg-slate-900/20" 
+                  : "border-slate-700 text-slate-400 bg-slate-800 hover:bg-slate-700 hover:text-white shadow-xl hover:-translate-x-1"
+              }`}
+            >
+              <div className={`p-3 rounded-xl ${currentIdx === 0 ? "bg-slate-900/50" : "bg-slate-700/50"}`}>
+                <ChevronLeft className="w-6 h-6" />
+              </div>
+              <span className="text-[10px] uppercase tracking-widest vertical-text">一つ前の問題</span>
+            </button>
+          </div>
+
+          {/* /* Main Quiz Card */}
+          <div className="flex-grow bg-slate-800 rounded-[2.5rem] shadow-2xl border border-slate-700 overflow-hidden w-full">
+            <div className="p-8 lg:p-12">
+              <div className="flex items-center gap-2 mb-8">
+                <span className="px-4 py-1.5 rounded-full bg-indigo-900/50 text-indigo-300 text-[10px] font-black uppercase tracking-widest border border-indigo-800">
+                  正答数: {score}
+                </span>
+                <span className="px-4 py-1.5 rounded-full bg-slate-900/50 text-slate-500 text-[10px] font-black uppercase tracking-widest border border-slate-700">
+                  45問中　 {currentIdx + 1}問目
+                </span>
+              </div>
+              
+              <h3 className="text-2xl lg:text-3xl font-bold mb-10 leading-snug text-white whitespace-pre-wrap">
+                {currentQ.question}
+              </h3>
+
+              <div className="space-y-4">
+                {currentQ.options.map((option, idx) => {
+                  let btnStyle = "bg-slate-900/40 border-slate-700 hover:border-indigo-500 text-slate-300 hover:bg-slate-700/50";
+                  if (isAnswered) {
+                    if (idx === currentQ.answer) {
+                      btnStyle = "bg-green-900/30 border-green-500 text-green-300 shadow-[0_0_15px_rgba(34,197,94,0.2)]";
+                    } else if (idx === selectedOption) {
+                      btnStyle = "bg-red-900/30 border-red-500 text-red-300 shadow-[0_0_15px_rgba(239,68,68,0.2)]";
+                    } else {
+                      btnStyle = "bg-slate-900/20 border-slate-800 text-slate-600 opacity-40";
+                    }
+                  }
+
+                  return (
+                    <button
+                      key={idx}
+                      onClick={() => handleOptionClick(idx)}
+                      disabled={isAnswered}
+                      className={`w-full text-left px-6 py-4 rounded-2xl border-2 font-bold transition-all flex items-center justify-between group ${btnStyle}`}
+                    >
+                      <div className="flex items-center gap-4">
+                        <span className={`w-9 h-9 rounded-xl flex items-center justify-center text-sm font-black transition-colors ${
+                          isAnswered && idx === currentQ.answer ? 'bg-green-500 text-white' : 
+                          isAnswered && idx === selectedOption ? 'bg-red-500 text-white' : 'bg-slate-800 text-slate-500 group-hover:bg-indigo-600 group-hover:text-white'
+                        }`}>
+                          {String.fromCharCode(65 + idx)}
+                        </span>
+                        <span className="text-lg">{option}</span>
+                      </div>
+                      {isAnswered && idx === currentQ.answer && <CheckCircle2 className="w-6 h-6 text-green-500" />}
+                      {isAnswered && idx === selectedOption && idx !== currentQ.answer && <AlertCircle className="w-6 h-6 text-red-500" />}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {isAnswered && (
+                <div className="mt-8 p-6 bg-indigo-900/20 rounded-3xl border border-indigo-800/50 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                  <div className="flex gap-4">
+                    <div className="flex-shrink-0 w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-lg">
+                      <BookOpen className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h4 className="font-black text-indigo-300 mb-1 text-lg tracking-tight">解説</h4>
+                      <p className="text-slate-300 leading-relaxed font-medium text-sm">{currentQ.explanation}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right Action Button (Next Question) */}
+          <div className="w-full md:w-24 flex-shrink-0">
+            <button
+              onClick={nextQuestion}
+              disabled={!isAnswered}
+              className={`w-full h-full flex flex-col items-center justify-center gap-2 py-6 rounded-[2rem] font-black transition-all shadow-2xl ${
+                isAnswered 
+                  ? "bg-indigo-600 text-white hover:bg-indigo-500 hover:translate-x-1 shadow-indigo-500/20" 
+                  : "bg-slate-800 text-slate-700 border border-slate-700 cursor-not-allowed opacity-50"
+              }`}
+            >
+              <div className={`p-3 rounded-xl ${isAnswered ? "bg-white/20" : "bg-slate-900/50"}`}>
+                <ChevronRight className={`w-6 h-6 ${isAnswered ? "animate-pulse" : ""}`} />
+              </div>
+              <span className="text-[10px] uppercase tracking-widest vertical-text">
+                {currentIdx === ALL_QUESTIONS.length - 1 ? "Result" : "次の問題"}
+              </span>
+            </button>
+          </div>
+        </div>
+        
+        <div className="flex justify-center items-center gap-8 text-slate-700 font-bold text-[9px] uppercase tracking-[0.3em] mt-10">
+          <span>JavaScript Master</span>
+          <div className="w-1 h-1 bg-slate-800 rounded-full" />
+          <span>45 Challenges</span>
+        </div>
+      </div>
+
+      <style>{`
+        .vertical-text {
+          writing-mode: horizontal-tb;
+        }
+        @media (min-width: 768px) {
+          .vertical-text {
+            writing-mode: vertical-lr;
+          }
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default App;
